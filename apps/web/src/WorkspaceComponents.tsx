@@ -550,6 +550,27 @@ function PricingManagement() {
 type CustomerOrder = { id: string; orderNumber: string; status: string; paymentMethod: string; paymentStatus: string; transferReference?: string | null; paymentProofs?: { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }[]; currency: string; subtotalExclTax: string | number; vatTotal: string | number; totalInclTax: string | number; createdAt: string; guestAccessToken?: string; lines: { id: string; quantity: number; status: string; productNameSnapshot: string; carrierName?: string | null; trackingReference?: string | null; trackingUrl?: string | null; lineTotalInclTax: string | number }[] };
 type DeliveryAddress = { id: string; label: string; recipientName: string; phone: string; address: string; city: string; isDefault: boolean };
 
+type CustomerProfile = { email: string; firstName: string; lastName: string; phone?: string | null; role: string; status: string };
+
+function CustomerProfilePage({ email, onBack, onOrders, onAddresses }: { email: string; onBack: () => void; onOrders: () => void; onAddresses: () => void }) {
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const token = sessionStorage.getItem('ap360-token') || '';
+    if (!token) { setError('Reconnectez-vous pour afficher votre profil.'); return; }
+    void fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (response) => { const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Impossible de charger votre profil.'); setProfile(result.data as CustomerProfile); })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Impossible de charger votre profil.'));
+  }, []);
+  return <section className="customer-profile-page"><div className="customer-profile-heading"><button type="button" className="partner-secondary-action" onClick={onBack}>← Retour au catalogue</button><span className="partner-panel-eyebrow">ESPACE CLIENT</span><h1>Mon profil</h1><p>Consultez les informations de votre compte et accédez à vos commandes et adresses.</p></div>
+    {error && <div className="auth-alert error" role="alert">{error}</div>}
+    <div className="customer-profile-grid"><article className="customer-profile-card"><span className="partner-panel-eyebrow">INFORMATIONS PERSONNELLES</span><h2>Votre compte</h2>{profile ? <dl><div><dt>Prénom et nom</dt><dd>{[profile.firstName, profile.lastName].filter(Boolean).join(' ') || '—'}</dd></div><div><dt>Adresse e-mail</dt><dd>{profile.email || email || '—'}</dd></div><div><dt>Téléphone</dt><dd>{profile.phone || 'Non renseigné'}</dd></div><div><dt>Type de compte</dt><dd>Client</dd></div></dl> : !error && <p>Chargement de votre profil…</p>}</article>
+      <article className="customer-profile-card customer-profile-actions"><span className="partner-panel-eyebrow">SUIVI</span><h2>Vos achats</h2><p>Retrouvez le détail de vos commandes, leur statut et vos documents.</p><button type="button" className="auth-submit" onClick={onOrders}>Voir mes commandes</button></article>
+      <article className="customer-profile-card customer-profile-actions"><span className="partner-panel-eyebrow">LIVRAISON</span><h2>Vos adresses</h2><p>Consultez et gérez les adresses enregistrées pour vos prochaines commandes.</p><button type="button" className="partner-secondary-action" onClick={onAddresses}>Gérer mes adresses</button></article>
+    </div>
+  </section>;
+}
+
 function OrderCenter({ cart, setCart, initialView = 'cart', onClose, onLogin, signedIn }: { cart: CartLine[]; setCart: (cart: CartLine[]) => void; initialView?: 'cart' | 'orders' | 'addresses'; onClose: () => void; onLogin: () => void; signedIn: boolean }) {
   const [view, setView] = useState<'cart' | 'orders' | 'addresses'>(initialView);
   const [paymentMethod, setPaymentMethod] = useState<'CASH_ON_DELIVERY' | 'BANK_TRANSFER'>('CASH_ON_DELIVERY');
@@ -684,7 +705,7 @@ function OrderCenter({ cart, setCart, initialView = 'cart', onClose, onLogin, si
   return (
     <div className="order-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="order-dialog" role="dialog" aria-modal="true" aria-labelledby="order-center-title">
-        <header><div><span className="partner-panel-eyebrow">VOTRE ESPACE</span><h2 id="order-center-title">Panier et commandes</h2></div><button className="auth-close" aria-label="Fermer" onClick={onClose}>×</button></header>
+        <header><div><span className="partner-panel-eyebrow">VOTRE ESPACE</span><h2 id="order-center-title">{view === 'cart' ? 'Panier' : view === 'orders' ? 'Mon compte' : 'Mes adresses'}</h2></div><button className="auth-close" aria-label="Fermer" onClick={onClose}>×</button></header>
         <nav className="order-tabs">
           <button className={view === 'cart' ? 'selected' : ''} onClick={() => setView('cart')}>Panier ({cart.reduce((count, line) => count + line.quantity, 0)})</button>
           <button className={view === 'orders' ? 'selected' : ''} onClick={() => { setView('orders'); void (signedIn ? loadOrders() : loadGuestOrders()).catch((reason) => setError(reason instanceof Error ? reason.message : 'Chargement impossible.')); }}>Mes commandes</button>
@@ -1578,4 +1599,4 @@ function selectedGenerationYears(generations: Row[] | undefined, id: string): nu
   return Array.from({ length: end - generation.yearFrom + 1 }, (_, index) => end - index);
 }
 
-export { AdminDashboard, AdminCompanyPaymentSettings, AdminProductCatalog, VehicleCatalogImporter, VehicleCatalogReview, AdminAuditLogs, StockMinimumControl, PartnerAvailabilityControl, PartnerOfferAvailabilityControl, StockManagement, PricingManagement, OrderCenter, SupplierOrders, SupplierInvoices, PartnerProfile, AdminOrderManagement, AdminSupplierInvoices, ProductDetailPage, AdminUsers, ContactPage, AdminContactInbox, PartnerFitmentEditor, SupplierPriceHistoryPanel, PartnerPhotoUpload, PartnerDashboard };
+export { AdminDashboard, AdminCompanyPaymentSettings, AdminProductCatalog, VehicleCatalogImporter, VehicleCatalogReview, AdminAuditLogs, StockMinimumControl, PartnerAvailabilityControl, PartnerOfferAvailabilityControl, StockManagement, PricingManagement, OrderCenter, CustomerProfilePage, SupplierOrders, SupplierInvoices, PartnerProfile, AdminOrderManagement, AdminSupplierInvoices, ProductDetailPage, AdminUsers, ContactPage, AdminContactInbox, PartnerFitmentEditor, SupplierPriceHistoryPanel, PartnerPhotoUpload, PartnerDashboard };
